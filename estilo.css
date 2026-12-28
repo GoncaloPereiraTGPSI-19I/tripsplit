@@ -79,10 +79,11 @@ footer{padding:16px 20px calc(24px + env(safe-area-inset-bottom));font-size:14px
 .via{font:600 17px/1 "Barlow Condensed",sans-serif;border-radius:5px;padding:5px 7px;background:#fff;color:var(--tinta);box-shadow:inset 0 0 0 2px var(--tinta);white-space:nowrap}
 .via.A{background:var(--azul);color:#fff;box-shadow:none}.via.IP{background:#b3201a;color:#fff;box-shadow:none}
 .conta details{border-bottom:1px solid var(--linha)}.conta summary{color:inherit;gap:12px;min-height:52px}.conta summary b{margin-left:auto}
+.etapas{display:grid;gap:8px;padding:12px 0 16px}.etapas a{min-height:48px;border-radius:12px;background:#e7eefc;color:var(--azul-e);font-weight:600;text-decoration:none;display:flex;align-items:center;padding:6px 16px}
 .conta li{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--suave);padding:3px 0}.conta ul{list-style:none;padding-bottom:12px}
 .acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:24px 0 8px}
 .acoes>*{min-height:54px;border-radius:14px;border:0;font-weight:700;font-size:17px;display:grid;place-items:center;text-align:center;text-decoration:none;padding:6px 10px;line-height:1.15}
-.acoes button{background:var(--sol);color:#101b2d}.acoes a{background:#e7eefc;color:var(--azul-e)}
+.acoes button{grid-column:1/-1;background:var(--sol);color:#101b2d}.acoes a{background:#e7eefc;color:var(--azul-e)}
 [data-vista=resultado] .ajustes{margin-top:12px;border-top:10px solid #eef2f8}
 [data-vista=resultado] .ajustes .linha:first-child{display:none}
 /* carro */
