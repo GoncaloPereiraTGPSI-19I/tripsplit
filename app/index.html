@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TripSplit</title>
+<meta name="description" content="Compare caminhos de carro em Portugal: portagens, combustível, tempo e quanto paga cada pessoa.">
+<meta name="theme-color" content="#0a45b8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/192.png"><link rel="apple-touch-icon" href="icones/180.png">
+<link rel="stylesheet" href="lib/leaflet.css"><link rel="stylesheet" href="estilo.css">
+</head>
+<body data-vista="viagem">
+<div id="mapa" role="region" aria-label="Mapa dos caminhos"></div>
+<div class="painel">
+  <form id="form" autocomplete="off" novalidate>
+    <header class="cena">
+      <svg viewBox="0 0 440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs><linearGradient id="ceu" x2="0" y2="1"><stop stop-color="#4fb3ee"/><stop offset="1" stop-color="#d3f0fb"/></linearGradient><linearGradient id="seara" x2="0" y2="1"><stop stop-color="#f3c33b"/><stop offset="1" stop-color="#e2a11d"/></linearGradient></defs>
+        <rect width="440" height="420" fill="url(#ceu)"/>
+        <path d="M0 292c60-34 118-30 176-6 70-40 160-44 264-2v60H0z" fill="#8fc3a0"/>
+        <path d="M0 318c90-30 170-14 236 0 70-22 140-22 204-6v108H0z" fill="url(#seara)"/>
+        <path d="M208 314h24l150 106H58z" fill="#3f4754"/><path d="M208 314h5L84 420H58zM227 314h5l150 106h-26z" fill="#fff" opacity=".9"/>
+        <path d="M219 320h2l1 12h-4zM217 342h6l2 20h-10zM214 376h12l4 44h-20z" fill="#fff"/>
+        <g fill="#2f6b46"><ellipse cx="96" cy="322" rx="30" ry="17"/><ellipse cx="356" cy="318" rx="28" ry="16"/><ellipse cx="300" cy="312" rx="12" ry="7"/></g>
+        <g fill="#1f4c33"><path d="M71 330a30 17 0 0 0 55-7c-14 10-38 12-55 7zM332 324a28 16 0 0 0 52-6c-14 8-36 10-52 6z"/></g>
+        <g fill="#7a4a24"><path d="M93 335h6l2 20h-10zM353 330h6l2 18h-10z"/></g>
+      </svg>
+      <h1>TripSplit</h1>
+      <div class="placa">
+        <div class="local"><label for="de">De</label><input id="de" type="text" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="de-lista" aria-autocomplete="list" placeholder="De onde parte?"><button type="button" id="gps" aria-label="Usar a minha localização"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button><ul id="de-lista" role="listbox" aria-label="Sugestões de partida" hidden></ul></div>
+        <div class="local"><label for="para">Para</label><input id="para" type="text" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="para-lista" aria-autocomplete="list" placeholder="Para onde vai?"><button type="button" id="trocar" aria-label="Trocar partida e destino"><svg viewBox="0 0 24 24"><path d="M8 20V5m0 0L4 9m4-4 4 4M16 4v15m0 0 4-4m-4 4-4-4"/></svg></button><ul id="para-lista" role="listbox" aria-label="Sugestões de destino" hidden></ul></div>
+      </div>
+    </header>
+    <p id="erro" class="erro" role="alert"></p>
+    <div id="recentes" class="recentes" hidden></div>
+  </form>
+
+  <header class="resumo"><button type="button" id="alterar" aria-label="Alterar viagem"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="trajeto" tabindex="-1"></h2></header>
+  <div id="resultado"></div>
+
+  <section class="ajustes" aria-label="Dados da viagem">
+    <div class="linha"><span id="r-pessoas">Pessoas</span><div class="passo" role="group" aria-labelledby="r-pessoas"><button type="button" data-p="-1" aria-label="Menos uma pessoa">−</button><output class="pessoas">1</output><button type="button" data-p="1" aria-label="Mais uma pessoa">+</button></div></div>
+    <label class="linha"><span>Ida e volta</span><input id="volta" type="checkbox" role="switch"></label>
+    <label class="linha"><span>Data</span><input id="data" type="date"></label>
+    <button type="button" class="linha" id="abrir-carro"><span><b id="carro-nome"></b><small id="carro-info"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <details><summary>O que conta como equilibrada?</summary><label class="campo" for="hora">Uma hora a menos na estrada vale (€)</label><input id="hora" type="text" inputmode="decimal"><p class="nota" id="hora-nota"></p></details>
+  </section>
+  <div class="fazer"><button class="principal" id="calcular" form="form">Ver quanto custa</button></div>
+  <footer>
+    <p>Portagens oficiais de 2026 (IMT, Ascendi e Infraestruturas de Portugal), sem descontos Via Verde nem isenções de residentes. Tempos sem trânsito. Só Portugal continental.</p>
+    <p>Combustível: média diária da DGEG. Os locais que procura são enviados ao Photon e ao Valhalla ou OSRM, que calculam os caminhos sobre o OpenStreetMap. Carros e viagens recentes ficam só neste aparelho.</p>
+  </footer>
+</div>
+
+<dialog id="dlg-carro" aria-labelledby="dlg-t">
+  <form method="dialog">
+    <div class="dlg-topo"><h2 id="dlg-t">Carro</h2><button class="texto">Concluído</button></div>
+    <div id="carros" class="fichas" role="group" aria-label="Carros guardados"></div>
+    <label class="campo" for="nome">Nome</label><input id="nome" type="text" maxlength="40">
+    <div class="par"><div><label class="campo" for="comb">Combustível</label><select id="comb"><option value="gasolina">Gasolina 95</option><option value="gasoleo">Gasóleo</option><option value="gpl">GPL</option><option value="eletrico">Elétrico</option></select></div>
+    <div><label class="campo" for="consumo"><span class="un">L</span> por 100 km</label><input id="consumo" type="text" inputmode="decimal"></div></div>
+    <label class="campo" for="preco">Preço por <span class="un2">litro</span> (€)</label><input id="preco" type="text" inputmode="decimal" aria-describedby="preco-nota"><p id="preco-nota" class="nota"></p>
+    <label class="campo" for="consumoAE">Consumo em autoestrada, se for diferente</label><input id="consumoAE" type="text" inputmode="decimal" placeholder="Igual ao normal">
+    <label class="campo" for="classe">Classe de portagem</label><select id="classe"><option value="1">Classe 1: quase todos os ligeiros</option><option value="2">Classe 2: 1,10 m ou mais no 1.º eixo</option></select>
+    <button type="button" id="apagar" class="texto perigo">Apagar este carro</button>
+  </form>
+</dialog>
+<script src="lib/leaflet.js"></script><script src="portagens.js"></script><script src="calculo.js"></script><script src="app.js"></script>
+</body></html>
