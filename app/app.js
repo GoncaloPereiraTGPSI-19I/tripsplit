@@ -133,7 +133,7 @@ autocompletar('de'); autocompletar('para');
 $('trocar').onclick = () => { [locais.de, locais.para] = [locais.para, locais.de];[$('de').value, $('para').value] = [$('para').value, $('de').value]; desenharPontos(); };
 $('gps').onclick = () => {
   if (!navigator.geolocation) return erro('Este navegador não dá a localização. Escreva a partida.');
-  navigator.geolocation.getCurrentPosition(p => { locais.de = { nome: 'A minha localização', lat: p.coords.latitude, lon: p.coords.longitude }; $('de').value = locais.de.nome; erro(''); desenharPontos(); },
+  navigator.geolocation.getCurrentPosition(p => { locais.de = { nome: 'A minha localização', lat: p.coords.latitude, lon: p.coords.longitude }; $('de').value = locais.de.nome; locais.de.gps = true; erro(''); desenharPontos(); },
     () => erro('Não foi possível obter a sua localização. Escreva a partida.'), { timeout: 10000 });
 };
 const erro = t => { $('erro').textContent = t; };
@@ -200,7 +200,7 @@ $('form').onsubmit = async e => {
     const chave = [de.lat, de.lon, para.lat, para.lon].join();
     const d = memoria.get(chave) || await Calculo.procurar(de, para, ctl.signal);
     if (!d.incompleto && !d.reserva) memoria.set(chave, d);
-    dados = d; sentido = { de: de.nome, para: para.nome };
+    dados = d; sentido = { de: de.nome, para: para.nome, gps: !!(de.gps || para.gps) };
     resultado = Calculo.escolher(dados.percursos, valores());
     sel = resultado.opcoes.findIndex(o => o.papeis.includes('equilibrada'));
     st.recentes = [{ de, para }, ...st.recentes.filter(x => x.de.nome + x.para.nome !== de.nome + para.nome)].slice(0, 4); guardar(); mostrarRecentes();
@@ -263,19 +263,31 @@ function detalhe(o, v) {
   <div class="barra" aria-hidden="true"><i style="width:${r.portagens / t * 100}%"></i><i style="width:${r.combustivel / t * 100}%"></i></div>
   <div class="valores"><span>Portagens<b>${eur(r.portagens)}</b></span><span>${v_nome()}<b>${eur(r.combustivel)}</b></span></div>
   <p class="nota">${dec(r.litros)} ${un} a ${dec(v.preco, 3)} €.${v.idaVolta ? ' Ida e volta pelo mesmo caminho; as pontes de Lisboa só se pagam para norte.' : ''}</p>
-  <div class="acoes"><a target="_blank" rel="noopener" href="${google(r)}">Abrir no Google Maps</a><button type="button" id="copiar">Partilhar conta</button></div>
+  <div class="acoes"><a target="_blank" rel="noopener" href="${esc(google(r))}">Google Maps</a><a target="_blank" rel="noopener" href="${esc(waze(r.pts.at(-1)))}">Waze</a><button type="button" id="copiar">Partilhar conta</button></div>
+  ${etapasWaze(r)}
   <h3>Caminho a seguir</h3><div class="vias">${r.estradas.map(e => `<span>${via(e.nome)}${dec(e.km, 0)} km</span>`).join('') || 'Estradas locais'}</div>
   <p class="nota">O Google Maps recebe três pontos do caminho. Confirme as estradas antes de arrancar.</p>
   ${port ? `<h3>Portagens</h3>${port}` : ''}</section>`;
 }
-function google(r) {
+function pontos(r) { // três pontos do caminho, a 25, 50 e 75 % da distância
   const p = r.pts, ac = [0]; for (let i = 1; i < p.length; i++) ac.push(ac[i - 1] + mapa.distance(p[i - 1], p[i]));
-  const em = f => p[ac.findIndex(x => x >= ac.at(-1) * f)].join(',');
-  return 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: 1, origin: `${locais.de?.lat ?? p[0][0]},${locais.de?.lon ?? p[0][1]}`, destination: p.at(-1).join(','), waypoints: [.25, .5, .75].map(em).join('|'), travelmode: 'driving' });
+  return [.25, .5, .75].map(f => p[ac.findIndex(x => x >= ac.at(-1) * f)]);
+}
+function google(r, semPartida) {
+  const p = r.pts;
+  return 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: 1, ...(semPartida ? {} : { origin: p[0].join(',') }), destination: p.at(-1).join(','), waypoints: pontos(r).map(x => x.join(',')).join('|'), travelmode: 'driving' });
+}
+// O Waze só aceita um destino por link e escolhe ele próprio o caminho.
+const waze = p => 'https://waze.com/ul?' + new URLSearchParams({ ll: p.join(','), navigate: 'yes' });
+function etapasWaze(r) {
+  const et = [...pontos(r), r.pts.at(-1)];
+  return `<details data-a="waze"><summary>Seguir este caminho no Waze</summary>
+  <p class="nota">O Waze escolhe sempre o seu próprio caminho até ao destino. ${r.portagens ? 'Para se aproximar deste, abra uma etapa de cada vez.' : 'Este não tem portagens: ligue "Evitar portagens" nas definições do Waze ou abra uma etapa de cada vez.'} Ao volante, peça a um passageiro ou pare para mudar de etapa.</p>
+  <div class="etapas">${et.map((p, i) => `<a target="_blank" rel="noopener" href="${esc(waze(p))}">${i < 3 ? `Etapa ${i + 1}, até ao km ${dec(r.km * (i + 1) / 4, 0)}` : `Etapa 4, até ${esc(sentido.para)}`}</a>`).join('')}</div></details>`;
 }
 async function partilhar(e) {
   const o = resultado.opcoes[sel], r = o.r, v = valores(), b = e.currentTarget;
-  const t = `${sentido.de} – ${sentido.para}${v.idaVolta ? ' (ida e volta)' : ''}, ${dur(r.segTotal)}, ${dec(r.kmTotal, 0)} km\nCaminho: ${r.estradas.map(x => x.nome).join(', ')}\nPortagens: ${eur(r.portagens)}\n${v_nome()}: ${eur(r.combustivel)}\nTotal: ${eur(r.total)}${v.pessoas > 1 ? `\nPor pessoa (${v.pessoas}): ${eur(r.porPessoa)}` : ''}`;
+  const t = `${sentido.de} – ${sentido.para}${v.idaVolta ? ' (ida e volta)' : ''}, ${dur(r.segTotal)}, ${dec(r.kmTotal, 0)} km\nCaminho: ${r.estradas.map(x => x.nome).join(', ')}\nPortagens: ${eur(r.portagens)}\n${v_nome()}: ${eur(r.combustivel)}\nTotal: ${eur(r.total)}${v.pessoas > 1 ? `\nPor pessoa (${v.pessoas}): ${eur(r.porPessoa)}` : ''}\n\nGoogle Maps (este caminho): ${google(r, sentido.gps)}\nWaze (só o destino): ${waze(r.pts.at(-1))}`;
   if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ text: t }); return; } catch (x) { if (x.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(t); b.textContent = 'Conta copiada'; } catch { b.textContent = 'Não foi possível copiar'; }
   setTimeout(() => b.textContent = 'Partilhar conta', 2000);
